@@ -1,0 +1,112 @@
+---
+title: "Could a bias explain this signal?"
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>",
+  fig.width = 7, fig.height = 2, out.width = "100%"
+)
+
+# Show data frames as tables
+registerS3method("knit_print", "data.frame", function(x, ...) {
+  knitr::raw_html(knitr::kable(x, format = "html", digits = 2, table.attr = 'class="table"'))
+}, envir = asNamespace("knitr"))
+```
+
+A DAG says which biases there may be, and their direction. It does not say how large they are. [Seeing the biases in simulated reports](simulations.html) writes the simulations by hand. Here the package makes them from the DAG.
+
+**The numbers are not in the DAG.** They come from you or, if you do not give them, from defaults that are invented. Do not read the results as estimates of a bias in a real database.
+
+```{r, message = FALSE}
+library(PVdagger)
+set.seed(1)
+```
+
+## The question
+
+Suppose that we see a reporting odds ratio of 1.5. The drug is taken for an indication that could cause the event, so we restrict to the reports that record it:
+
+```{r}
+dag <- pv_dag("Drug", "Event") |>
+  add_confounder("Indication", drug = "+", event = "+") |>
+  add_measurement("Indication")
+analysis <- restrict_to(dag, "Indication*")
+plot(analysis)
+```
+
+## Simulate the reports
+
+`simulate_reports()` gives one row per report. Each variable is there or not, both in the real world and, with a `*`, in the record:
+
+```{r}
+reports <- simulate_reports(dag, n = 10000)
+head(reports)
+```
+
+You can analyse them as you like. Unlike with real reports, you can also see what was not recorded.
+
+## Compare with the truth
+
+`compare_ror()` simulates the reports and gives the odds ratio before and after the analysis. Here the drug has no effect (`effect = 1`), the indication is in 20% of people, and it multiplies the odds of the drug by 10 and those of the event by 5:
+
+```{r}
+compare_ror(analysis,
+  effect = 1, chance = c(Indication = 0.2),
+  strength = c("Indication -> Drug" = 10, "Indication -> Event" = 5)
+)
+```
+
+`exact` is the result with infinitely many reports, so the difference from `ror` is due to chance. Restricting removes most of the bias, but not all, as by default 1% of the people without the indication have it recorded by mistake.
+
+## Try many numbers
+
+One choice of numbers is one example. `explore_bias()` draws many, and calculates the exact odds ratio of each. We give what we know, here only how common the indication is:
+
+```{r}
+results <- explore_bias(analysis, times = 500, chance = c(Indication = 0.2))
+```
+
+```{r, echo = FALSE, fig.height = 3.5, fig.alt = "Two rows of points, one for each combination of numbers, by the odds ratio that the bias alone creates. With all the reports, they spread from 1 to about 2.2, and some pass the observed value of 1.5. After restricting, most are close to 1, and none reaches 1.5."}
+par(mar = c(4, 6, 0.5, 0.5), las = 1, bty = "n", fg = "grey70", col.axis = "grey30", col.lab = "grey30")
+shown <- results[c("Analysis", "All reports")]
+plot(unlist(shown), jitter(rep(1:2, each = nrow(results)), amount = 0.3),
+  log = "x", pch = 16, cex = 0.6, col = rep(c("#257de080", "#f4723080"), each = nrow(results)),
+  yaxt = "n", ylab = "", ylim = c(0.5, 2.5), xlab = "Odds ratio if the drug has no effect"
+)
+axis(2, 1:2, c("Restricted", "All reports"), tick = FALSE)
+abline(v = 1.5, lty = 2, col = "grey40")
+text(1.5, 1.5, "Observed", pos = 4, col = "grey20")
+```
+
+Each point is a combination of numbers. Could the bias alone give what we see?
+
+```{r}
+data.frame(
+  Largest = sapply(results[1:2], max),
+  "Reach 1.5" = sprintf("%.0f%%", 100 * sapply(results[1:2], function(x) mean(x >= 1.5))),
+  check.names = FALSE
+)
+```
+
+With all the reports, it could. An odds ratio of 1.5 is then not enough to suggest an effect. After restricting, `r if (max(results$Analysis) < 1.5) "no combination reaches it" else "it hardly ever does"`. If we still saw 1.5 among the reports that record the indication, this bias would be an unlikely explanation.
+
+**These percentages are not probabilities.** They depend on the ranges, which are wide and invented. That a bias *can* reach a value, or hardly ever does, says more than how often.
+
+## What does it depend on?
+
+The other columns are the numbers drawn. Their correlation with the odds ratio shows which assumptions matter most:
+
+```{r}
+depends <- cor(results, method = "spearman")[-(1:2), c("All reports", "Analysis")]
+as.data.frame(depends[order(-abs(depends[, 1])), ])
+```
+
+Before restricting, what matters most is how strongly the indication affects the drug and the event. After it, it is how often the indication is recorded by mistake. Look for evidence on these first, and give it to `explore_bias()` in place of the drawn values.
+
+## What this does not tell you
+
+- **Whether the DAG is right.** A bias that is not in the DAG is not in the simulation.
+- **What happens with more than yes or no.** Severity, dose and time are not simulated, and each cause always pushes the same way.
+- **How large the bias is in your data.** That needs real numbers, and they are rarely known for reports.
+- **Chance.** `explore_bias()` has infinitely many reports. With few cases, use `compare_ror()` with a small `n`.

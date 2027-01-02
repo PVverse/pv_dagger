@@ -1,3 +1,10 @@
+# PVdagger (development version)
+
+* `simulate_reports()` simulates reports from a DAG, `compare_ror()` compares their
+  reporting odds ratio with the biases listed, and `explore_bias()` tries many numbers,
+  to see how large a bias could be. The numbers are not in the DAG: the defaults are
+  invented. See the new guide "Could a bias explain this signal?" on the website.
+
 # PVdagger 2.0.0
 
 PVdagger now works from your assumptions. You build a DAG one assumption at a

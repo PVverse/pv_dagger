@@ -122,6 +122,7 @@ in the same way: see `?add_notoriety`.
 | Add anything else | `add_variable()`, `add_arrow()` |
 | Describe the analysis | `restrict_to()`, `exclude()`, `stratify_by()`, `adjust_for()`, `condition_on()` |
 | See the result | `plot()`, `bias_paths()` |
+| Try how large a bias could be | `simulate_reports()`, `compare_ror()`, `explore_bias()` |
 
 ## Common DAGs in one call
 

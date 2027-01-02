@@ -97,6 +97,7 @@ This example is simplified from [Fusaroli et al.](https://doi.org/10.1007/s40264
 | Add anything else | `add_variable()`, `add_arrow()` |
 | Describe the analysis | `restrict_to()`, `exclude()`, `stratify_by()`, `adjust_for()`, `condition_on()` |
 | See the result | `plot()`, `bias_paths()` |
+| Try how large a bias could be | `simulate_reports()`, `compare_ror()`, `explore_bias()` |
 
 ## Common DAGs in one call
 
